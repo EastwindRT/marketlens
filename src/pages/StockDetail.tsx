@@ -1,5 +1,7 @@
 import { authedFetch } from '../api/authedFetch';
 import { bridge } from '../api/claudeBridge';
+import { stockEngine } from '../api/stockEngine';
+import { StockEnginePanel } from '../components/stock/StockEnginePanel';
 import stockAskInstructions from '../../shared/stockAskInstructions.json';
 import { lazy, Suspense, useRef, useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
@@ -310,6 +312,10 @@ export default function StockDetail() {
           currency={currency}
           isCanadian={isCanadian}
         />
+      </div>
+
+      <div data-agent-section="stock-engine-panel" className="px-4 md:px-8 pb-4">
+        <StockEnginePanel symbol={symbol} />
       </div>
 
       <div data-agent-section="stock-filings-panel" className="px-4 md:px-8 pb-4">
@@ -1026,9 +1032,14 @@ function StockAIChat({ symbol, context }: {
             if (messages[i].role === 'user' && messages[i + 1].role === 'ai') pairs.push({ q: messages[i].text, a: messages[i + 1].text.slice(0, 2500) });
           }
           const bars = (context.candles ?? []).slice(-90).map((b) => ({ t: b.time, o: b.open, h: b.high, l: b.low, c: b.close, v: b.volume }));
+          // If Stock Engine runs on this PC too, add its tested ranges / level odds (stays on this PC: bridge is local).
+          const engine = await stockEngine.summaryIfAvailable(symbol);
           const answer = await bridge.ask({
             question,
-            context: { symbol, ...context, candles: bars, insiders: (context.insiders ?? []).slice(0, 25), news: (context.news ?? []).slice(0, 12) },
+            context: {
+              symbol, ...context, candles: bars, insiders: (context.insiders ?? []).slice(0, 25), news: (context.news ?? []).slice(0, 12),
+              ...(engine ? { stockEngine: engine } : {}),
+            },
             history: pairs.slice(-4),
             system: `${stockAskInstructions.opening.replace('{company}', context.companyName || symbol)}
 
